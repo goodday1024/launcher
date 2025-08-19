@@ -1,0 +1,20 @@
+{
+  "name": "minecraft-web-launcher",
+  "version": "1.0.0",
+  "description": "基于网页的我的世界启动器",
+  "main": "server/index.js",
+  "scripts": {
+    "dev": "concurrently \"npm run server\" \"npm run client\"",
+    "server": "cd server && npm run dev",
+    "client": "cd client && npm start",
+    "build": "cd client && npm run build",
+    "start": "cd server && npm start",
+    "install-all": "npm install && cd client && npm install && cd ../server && npm install"
+  },
+  "keywords": ["minecraft", "launcher", "web", "react", "nodejs"],
+  "author": "Zhang Zihang",
+  "license": "MIT",
+  "devDependencies": {
+    "concurrently": "^7.6.0"
+  }
+}
