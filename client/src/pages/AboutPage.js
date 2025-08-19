@@ -86,7 +86,7 @@ function AboutPage() {
     description: '一个现代化的Minecraft启动器，完全运行在网页端',
     author: 'Zhang Zihang',
     license: 'MIT',
-    repository: 'https://github.com/example/minecraft-web-launcher'
+    repository: 'https://github.com/goodday1024/launcher'
   };
 
   return (

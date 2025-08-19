@@ -1,0 +1,131 @@
+#!/bin/bash
+
+# Minecraft 启动器系统级启动脚本
+# 可以从任意位置运行: minecraft-launcher
+
+echo "🚀 正在启动 Minecraft 启动器..."
+
+# 检查是否安装了 Node.js
+if ! command -v node &> /dev/null; then
+    echo "❌ 错误: 未找到 Node.js，请先安装 Node.js"
+    exit 1
+fi
+
+# 检查是否安装了 npm
+if ! command -v npm &> /dev/null; then
+    echo "❌ 错误: 未找到 npm，请先安装 npm"
+    exit 1
+fi
+
+# 尝试找到启动器安装目录
+LAUNCHER_DIR=""
+
+# 检查常见的安装位置
+POSSIBLE_DIRS=(
+    "$HOME/Desktop/启动器"
+    "$HOME/Documents/启动器"
+    "$HOME/minecraft-launcher"
+    "/Applications/minecraft-launcher"
+    "$(pwd)/启动器"
+    "$(dirname "$0")"
+)
+
+for dir in "${POSSIBLE_DIRS[@]}"; do
+    if [ -d "$dir" ] && [ -f "$dir/server/package.json" ] && [ -f "$dir/client/package.json" ]; then
+        LAUNCHER_DIR="$dir"
+        break
+    fi
+done
+
+# 如果没有找到，让用户指定
+if [ -z "$LAUNCHER_DIR" ]; then
+    echo "❌ 未找到启动器安装目录"
+    echo "💡 请确保启动器已正确安装，或者手动指定路径:"
+    echo "   minecraft-launcher /path/to/launcher"
+    echo ""
+    echo "🔍 常见安装位置:"
+    echo "   - $HOME/Desktop/启动器"
+    echo "   - $HOME/Documents/启动器"
+    echo "   - $HOME/minecraft-launcher"
+    exit 1
+fi
+
+# 如果用户提供了路径参数，使用该路径
+if [ $# -eq 1 ] && [ -d "$1" ]; then
+    if [ -f "$1/server/package.json" ] && [ -f "$1/client/package.json" ]; then
+        LAUNCHER_DIR="$1"
+    else
+        echo "❌ 指定的目录不是有效的启动器目录: $1"
+        exit 1
+    fi
+fi
+
+echo "📁 启动器目录: $LAUNCHER_DIR"
+echo "📦 检查依赖..."
+
+# 检查并清理端口占用
+echo "🔍 检查端口占用..."
+if lsof -Pi :3000 -sTCP:LISTEN -t >/dev/null 2>&1; then
+    echo "⚠️  端口 3000 被占用，正在清理..."
+    lsof -Pi :3000 -sTCP:LISTEN -t | xargs kill -9 2>/dev/null || true
+    sleep 2
+fi
+
+if lsof -Pi :3001 -sTCP:LISTEN -t >/dev/null 2>&1; then
+    echo "⚠️  端口 3001 被占用，正在清理..."
+    lsof -Pi :3001 -sTCP:LISTEN -t | xargs kill -9 2>/dev/null || true
+    sleep 2
+fi
+
+# 检查并安装后端依赖
+echo "🔧 检查后端依赖..."
+cd "$LAUNCHER_DIR/server"
+if [ ! -d "node_modules" ]; then
+    echo "📦 安装后端依赖..."
+    npm install
+fi
+
+# 检查并安装前端依赖
+echo "🔧 检查前端依赖..."
+cd "$LAUNCHER_DIR/client"
+if [ ! -d "node_modules" ]; then
+    echo "📦 安装前端依赖..."
+    npm install
+fi
+
+# 启动后端服务
+echo "🖥️  启动后端服务..."
+cd "$LAUNCHER_DIR/server"
+npm start &
+SERVER_PID=$!
+
+# 等待后端服务启动
+echo "⏳ 等待后端服务启动..."
+sleep 3
+
+# 启动前端服务
+echo "🌐 启动前端服务..."
+cd "$LAUNCHER_DIR/client"
+npm start &
+CLIENT_PID=$!
+
+# 等待前端服务启动
+echo "⏳ 等待前端服务启动..."
+sleep 5
+
+echo "✅ 启动器已启动！"
+echo "🌐 前端地址: http://localhost:3000"
+echo "🖥️  后端地址: http://localhost:3001"
+echo ""
+echo "💡 提示:"
+echo "   - 前端服务将自动在浏览器中打开"
+echo "   - 按 Ctrl+C 可以停止所有服务"
+echo "   - 启动器目录: $LAUNCHER_DIR"
+echo ""
+echo "🔄 服务运行中，按 Ctrl+C 停止..."
+
+# 捕获 Ctrl+C 信号，优雅地停止服务
+trap 'echo "\n🛑 正在停止服务..."; kill $SERVER_PID $CLIENT_PID 2>/dev/null; echo "✅ 所有服务已停止"; exit 0' INT
+
+# 等待用户中断
+wait
